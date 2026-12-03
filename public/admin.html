@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة الإدارة</title>
+<style>
+:root{--bg:#eef1fa;--surface:#fff;--ink:#101a3a;--muted:#5a6685;--line:#dce2f1;--brand:#2b4acb;--chatbg:#f6f8fe;
+  --ok:#1d7a46;--ok-bg:#dff1e5;--warn:#8a5a00;--warn-bg:#fdf0d2;--crit:#b3262f;--crit-bg:#fbe0e1;--shadow:0 10px 30px rgba(24,40,110,.10);
+  --font:"Segoe UI","Noto Sans Arabic","Tajawal",Tahoma,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1226;--surface:#141c38;--ink:#e6ebfb;--muted:#98a3c7;--line:#262f52;--chatbg:#10172f;--ok:#6fd49a;--ok-bg:#163525;--warn:#f0c36a;--warn-bg:#3a2f12;--crit:#f08a8d;--crit-bg:#3d1b1c;--shadow:0 10px 30px rgba(0,0,0,.35);color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.6}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+.box{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:18px}
+h1,h2{margin:0}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.top h1{flex:1;font-size:1.3rem}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 16px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700}
+.btn:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;background:var(--chatbg);border-radius:20px;padding:4px;margin-bottom:14px}
+.tab{flex:1;min-width:90px;border:0;background:none;border-radius:99px;padding:7px 10px;cursor:pointer;font-weight:700;color:var(--muted)}
+.tab.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(20,30,80,.15)}
+.stat{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:.92rem;margin-bottom:10px}
+.stat b{color:var(--ink)}
+.card{background:var(--chatbg);border-radius:14px;padding:12px 14px;margin-bottom:10px;border-inline-start:5px solid var(--warn)}
+.card.handoff{border-inline-start-color:var(--crit)}.card.done{border-inline-start-color:var(--ok)}
+.card .t{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.card .who{font-weight:700}
+.pill{font-size:.78rem;padding:2px 10px;border-radius:99px;font-weight:700;background:var(--warn-bg);color:var(--warn)}
+.pill.done{background:var(--ok-bg);color:var(--ok)}.pill.crit{background:var(--crit-bg);color:var(--crit)}.pill.mut{background:var(--line);color:var(--muted)}
+dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:.93rem}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr minmax(120px,200px);gap:10px 12px;align-items:center}
+.grid input,.grid select,.f input,.f select,.f textarea{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 10px}
+.f{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.f label{color:var(--muted);font-size:.9rem}
+fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6px 12px 10px}legend{padding:0 6px;color:var(--muted);font-size:.9rem}
+.checks{display:flex;flex-wrap:wrap;gap:6px 16px}.checks label{display:flex;align-items:center;gap:4px}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.nav b{flex:1;text-align:center;min-width:140px}
+.slot{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:var(--chatbg);margin-bottom:6px;flex-wrap:wrap}
+.slot .st{min-width:80px;font-weight:700}.dots{display:inline-flex;gap:4px}.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line)}.dots i.on{background:var(--brand);border-color:var(--brand)}
+.mut{color:var(--muted);font-size:.92rem}.msgbar{margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn)}
+.msgbar.ok{background:var(--ok-bg);color:var(--ok)}
+#login{max-width:380px;margin:12vh auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box" id="login">
+    <h1>دخول الإدارة</h1>
+    <form id="lf" class="f" style="margin-top:14px">
+      <label for="pw">كلمة السر</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <button class="btn pri" type="submit">دخول</button>
+      <div class="msgbar" id="lerr" hidden></div>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <div class="top"><h1 id="bn">لوحة الإدارة</h1>
+      <button class="btn" id="csv" type="button">تصدير CSV</button>
+      <button class="btn" id="out" type="button">خروج</button></div>
+    <div class="box">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-t="req" type="button">الطلبات</button>
+        <button class="tab" data-t="sched" type="button">الجدول</button>
+        <button class="tab" data-t="add" type="button">حجز يدوي</button>
+        <button class="tab" data-t="set" type="button">إعدادات الحجز</button>
+        <button class="tab" data-t="biz" type="button">بيانات البيزنس</button>
+      </div>
+
+      <div id="p-req"><div class="stat" id="stat"></div><div id="list"></div></div>
+
+      <div id="p-sched" hidden></div>
+
+      <div id="p-add" hidden>
+        <form id="af" class="f">
+          <label for="a-name">الاسم</label><input id="a-name" maxlength="80">
+          <label for="a-phone">الموبايل</label><input id="a-phone" dir="ltr" maxlength="20">
+          <label for="a-svc">الطلب أو الخدمة</label><input id="a-svc" maxlength="120">
+          <label for="a-date">التاريخ</label><input id="a-date" type="date">
+          <label for="a-time">الساعة (لازم تطابق ميعاد من الجدول)</label><input id="a-time" type="time">
+          <label for="a-notes">ملاحظات</label><input id="a-notes" maxlength="300">
+          <button class="btn pri" type="submit">سجّل الحجز</button>
+        </form>
+        <p class="mut">الحجز اليدوي بيتأكد فوراً، وبيتفحص بنفس قواعد السعة والإجازات.</p>
+      </div>
+
+      <div id="p-set" hidden>
+        <div class="grid">
+          <label for="s-cap">العدد المسموح في كل ميعاد</label><input id="s-cap" type="number" min="1" max="50">
+          <label for="s-slot">مدة الميعاد</label>
+          <select id="s-slot"><option value="15">١٥ دقيقة</option><option value="20">٢٠ دقيقة</option><option value="30">٣٠ دقيقة</option><option value="45">٤٥ دقيقة</option><option value="60">ساعة</option><option value="90">ساعة ونص</option></select>
+          <label for="s-daymax">أقصى عدد حجوزات في اليوم (٠ يعني من غير حد)</label><input id="s-daymax" type="number" min="0" max="500">
+          <label for="s-open">بداية العمل</label><input id="s-open" type="time">
+          <label for="s-close">نهاية العمل</label><input id="s-close" type="time">
+          <label for="s-ahead">الحجز مقدماً لحد</label>
+          <select id="s-ahead"><option value="7">أسبوع</option><option value="14">أسبوعين</option><option value="30">شهر</option><option value="60">شهرين</option><option value="90">٣ شهور</option></select>
+          <label for="s-notice">أقل وقت قبل الميعاد</label>
+          <select id="s-notice"><option value="0">من غير حد</option><option value="1">ساعة</option><option value="2">ساعتين</option><option value="4">٤ ساعات</option><option value="12">١٢ ساعة</option><option value="24">يوم</option></select>
+          <label for="s-blocked">أيام مقفولة بتاريخ (YYYY-MM-DD وبينهم فاصلة)</label><input id="s-blocked" dir="ltr" placeholder="2026-12-25, 2027-01-07">
+        </div>
+        <fieldset><legend>أيام الإجازة الأسبوعية</legend><div class="checks" id="s-days"></div></fieldset>
+        <div class="checks">
+          <label><input type="checkbox" id="s-wait"> قائمة انتظار لما الميعاد يمتلي</label>
+          <label><input type="checkbox" id="s-auto"> تأكيد الحجز تلقائي من غير مراجعة</label>
+          <label><input type="checkbox" id="s-one"> حجز واحد لكل رقم موبايل في اليوم</label>
+        </div>
+        <p><button class="btn pri" id="save-set" type="button">حفظ الإعدادات</button></p>
+      </div>
+
+      <div id="p-biz" hidden>
+        <div class="f"><label for="b-preset">ابدأ من قالب جاهز (بيستبدل الحقول دي)</label>
+          <select id="b-preset"><option value="">اختار قالب…</option></select></div>
+        <div class="f"><label for="b-name">اسم البيزنس</label><input id="b-name" maxlength="80"></div>
+        <div class="f"><label for="b-color">لون الشات</label><input id="b-color" type="color"></div>
+        <div class="f"><label for="b-greeting">رسالة الترحيب</label><input id="b-greeting" maxlength="300"></div>
+        <div class="f"><label for="b-chips">أسئلة سريعة (سطر لكل سؤال، لحد ٦)</label><textarea id="b-chips" rows="4"></textarea></div>
+        <div class="f"><label for="b-info">بيانات البيزنس: العنوان والمواعيد والأسعار وطرق الدفع. البوت مش بيقول حاجة برا الكلام ده.</label><textarea id="b-info" rows="9"></textarea></div>
+        <div class="f"><label for="b-type">نوع البيزنس (بيتقال للبوت)</label><input id="b-type" maxlength="60"></div>
+        <div class="f"><label for="b-role">دور البوت</label><input id="b-role" maxlength="60"></div>
+        <div class="f"><label for="b-book">إزاي تتسجل بيانات الحجز</label><textarea id="b-book" rows="2"></textarea></div>
+        <div class="f"><label for="b-extra">قواعد إضافية بتخص مجالك (مثلاً الطوارئ الطبية)</label><textarea id="b-extra" rows="3"></textarea></div>
+        <p><button class="btn pri" id="save-biz" type="button">حفظ</button></p>
+      </div>
+      <div class="msgbar" id="bar" hidden></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i);};
+  var token=null; try{token=sessionStorage.getItem('tk');}catch(e){}
+  var data=null, schedDate=null, poll=null, presets={};
+  var DAYS=[[6,'السبت'],[0,'الأحد'],[1,'الاثنين'],[2,'الثلاثاء'],[3,'الأربعاء'],[4,'الخميس'],[5,'الجمعة']];
+  function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+  function bar(msg,ok){var b=$('bar');b.textContent=msg;b.className='msgbar'+(ok?' ok':'');b.hidden=!msg;if(msg)setTimeout(function(){b.hidden=true;},5000);}
+  async function api(path,opt){
+    opt=opt||{}; opt.headers=Object.assign({'Authorization':'Bearer '+token},opt.headers||{});
+    if(opt.body&&typeof opt.body!=='string'){opt.body=JSON.stringify(opt.body);opt.headers['Content-Type']='application/json';}
+    var r=await fetch(path,opt);
+    if(r.status===401){logout();throw new Error('auth');}
+    return r;
+  }
+  function logout(){token=null;try{sessionStorage.removeItem('tk');}catch(e){} clearInterval(poll);$('app').hidden=true;$('login').hidden=false;}
+
+  $('lf').addEventListener('submit',async function(e){
+    e.preventDefault(); $('lerr').hidden=true;
+    var r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+    var j=await r.json().catch(function(){return {};});
+    if(!r.ok){ $('lerr').textContent=r.status===429?'محاولات كتير. استنى شوية.':'كلمة السر غلط.'; $('lerr').hidden=false; return; }
+    token=j.token; try{sessionStorage.setItem('tk',token);}catch(x){} $('pw').value=''; start();
+  });
+  $('out').addEventListener('click',logout);
+
+  DAYS.forEach(function(d){var l=el('label'),i=document.createElement('input');i.type='checkbox';i.dataset.day=d[0];l.appendChild(i);l.appendChild(document.createTextNode(' '+d[1]));$('s-days').appendChild(l);});
+
+  function writeSettings(S){
+    $('s-cap').value=S.cap;$('s-slot').value=String(S.slot);$('s-daymax').value=S.dayMax;$('s-open').value=S.open;$('s-close').value=S.close;
+    $('s-ahead').value=String(S.ahead);$('s-notice').value=String(S.notice);$('s-blocked').value=S.blocked||'';
+    $('s-wait').checked=!!S.wait;$('s-auto').checked=!!S.auto;$('s-one').checked=!!S.onePhone;
+    document.querySelectorAll('#s-days input').forEach(function(i){i.checked=S.closed.indexOf(+i.dataset.day)>=0;});
+  }
+  function readSettings(){
+    var closed=[];document.querySelectorAll('#s-days input').forEach(function(i){if(i.checked)closed.push(+i.dataset.day);});
+    return {cap:+$('s-cap').value,slot:+$('s-slot').value,dayMax:+$('s-daymax').value,open:$('s-open').value,close:$('s-close').value,closed:closed,
+      ahead:+$('s-ahead').value,notice:+$('s-notice').value,wait:$('s-wait').checked,auto:$('s-auto').checked,onePhone:$('s-one').checked,blocked:$('s-blocked').value};
+  }
+  function writeBiz(c){
+    $('b-name').value=c.name;$('b-color').value=c.color;$('b-greeting').value=c.greeting;$('b-chips').value=(c.chips||[]).join('\n');
+    $('b-info').value=c.info;$('b-type').value=c.type;$('b-role').value=c.role;$('b-book').value=c.book;$('b-extra').value=c.extra;
+  }
+  function readBiz(){
+    return {name:$('b-name').value,color:$('b-color').value,greeting:$('b-greeting').value,chips:$('b-chips').value.split('\n'),
+      info:$('b-info').value,type:$('b-type').value,role:$('b-role').value,book:$('b-book').value,extra:$('b-extra').value};
+  }
+  async function saveCfg(patch,okMsg){
+    var r=await api('/api/admin/config',{method:'PUT',body:patch}); var j=await r.json().catch(function(){return {};});
+    if(r.ok){bar(okMsg,true);data.config=j.config;$('bn').textContent=j.config.name;renderList();}else bar('ما اتحفظش. راجع القيم.');
+  }
+  $('save-set').addEventListener('click',function(){saveCfg({settings:readSettings()},'اتحفظت إعدادات الحجز.');});
+  $('save-biz').addEventListener('click',function(){saveCfg(readBiz(),'اتحفظت بيانات البيزنس.');});
+  $('b-preset').addEventListener('change',function(){
+    var p=presets[this.value]; if(!p) return;
+    if(!confirm('ده هيستبدل بيانات البيزنس والإعدادات الحالية بالقالب. تكمل؟')){this.value='';return;}
+    writeBiz(Object.assign({color:$('b-color').value},p)); writeSettings(Object.assign({},data.config.settings,p.defs));
+    bar('اتحمّل القالب. اضغط حفظ في تبويب بيانات البيزنس وتبويب الإعدادات.',true); this.value='';
+  });
+
+  /* requests */
+  function card(r){
+    var kind=r.kind,wl=r.status==='waitlist';
+    var c=el('article','card'+(kind==='handoff'?' handoff':'')+(r.status==='confirmed'?' done':''));
+    var t=el('div','t');t.appendChild(el('span','who',r.name||'بدون اسم'));
+    var p=el('span','pill',kind==='handoff'?'محتاج متابعة':(wl?'قائمة انتظار':(r.status==='confirmed'?'اتأكد':'بانتظار التأكيد')));
+    if(kind==='handoff')p.className='pill crit';else if(wl)p.className='pill mut';else if(r.status==='confirmed')p.className='pill done';
+    t.appendChild(p);c.appendChild(t);
+    var dl=document.createElement('dl');
+    (kind==='handoff'?[['آخر رد',r.reply]]:[['الطلب',r.service],['الموعد',[r.date,r.time].filter(Boolean).join('  ')],['الموبايل',r.phone],['ملاحظات',r.notes]]).forEach(function(x){
+      if(!x[1])return;dl.appendChild(el('dt',null,x[0]));dl.appendChild(el('dd',null,x[1]));});
+    c.appendChild(dl);
+    var a=el('div','acts');
+    function act(label,path){var b=el('button','btn',label);b.type='button';b.addEventListener('click',async function(){
+      var rr=await api('/api/admin/bookings/'+r.id+'/'+path,{method:'POST'});var j=await rr.json().catch(function(){return {};});
+      if(!rr.ok){bar(j.error||'ما نفعش.');return;} await refresh();});a.appendChild(b);}
+    if(wl)act('ترقية لحجز','promote');else if(kind!=='handoff'&&r.status!=='confirmed')act('تأكيد','confirm');
+    act(kind==='handoff'?'تم':'إلغاء','cancel');
+    c.appendChild(a);return c;
+  }
+  function renderList(){
+    var l=$('list');l.textContent='';
+    var all=data.bookings.slice().sort(function(a,b){return b.ts-a.ts;});
+    var pend=all.filter(function(r){return r.kind==='book'&&r.status==='pending';}).length;
+    var wl=all.filter(function(r){return r.status==='waitlist';}).length, h=all.filter(function(r){return r.kind==='handoff';}).length;
+    var s=$('stat');s.textContent='';[['بانتظار التأكيد: ',pend],['قائمة الانتظار: ',wl],['محتاج متابعة: ',h]].forEach(function(x){var sp=el('span',null,x[0]);sp.appendChild(el('b',null,String(x[1])));s.appendChild(sp);});
+    if(!all.length)l.appendChild(el('p','mut','مفيش طلبات لسه.'));
+    all.forEach(function(r){l.appendChild(card(r));});
+  }
+
+  /* schedule */
+  async function renderSched(){
+    var box=$('p-sched');
+    if(!schedDate){var d=new Date();schedDate=d.toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});}
+    var r=await api('/api/admin/schedule?date='+schedDate);var j=await r.json();
+    box.textContent='';
+    function shift(n){var d=new Date(schedDate+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);schedDate=d.toISOString().slice(0,10);renderSched();}
+    var nav=el('div','nav');
+    var b1=el('button','btn','اليوم اللي قبله');b1.type='button';b1.onclick=function(){shift(-1);};
+    var b2=el('button','btn','اليوم اللي بعده');b2.type='button';b2.onclick=function(){shift(1);};
+    var b3=el('button','btn','النهاردة');b3.type='button';b3.onclick=function(){schedDate=null;renderSched();};
+    nav.appendChild(b1);nav.appendChild(el('b',null,j.dayName+' '+j.date));nav.appendChild(b2);nav.appendChild(b3);box.appendChild(nav);
+    if(j.closed){box.appendChild(el('p','mut','اليوم ده: '+j.reason+'.'));return;}
+    box.appendChild(el('p','mut','حجوزات اليوم: '+j.total+(j.dayMax>0?' من '+j.dayMax:'')));
+    j.slots.forEach(function(s){
+      var row=el('div','slot');row.appendChild(el('span','st',s.label));
+      var m=el('span','dots');
+      if(s.cap<=12){for(var i=0;i<s.cap;i++)m.appendChild(el('i',i<s.count?'on':''));}else m.appendChild(el('span',null,s.count+' / '+s.cap));
+      row.appendChild(m);row.appendChild(el('span','mut',s.names.join('، ')));
+      if(s.count>=s.cap)row.appendChild(el('span','pill crit','ممتلئ'));
+      box.appendChild(row);
+    });
+    if(j.waitlist.length){box.appendChild(el('p','mut','قائمة الانتظار لليوم ده:'));j.waitlist.forEach(function(w){box.appendChild(el('p','mut',w.label+' · '+w.name));});}
+  }
+
+  /* manual add */
+  $('af').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var r=await api('/api/admin/bookings',{method:'POST',body:{name:$('a-name').value,phone:$('a-phone').value,service:$('a-svc').value,date:$('a-date').value,time:$('a-time').value,notes:$('a-notes').value}});
+    var j=await r.json().catch(function(){return {};});
+    if(r.ok){bar('اتسجل الحجز.',true);$('af').reset();await refresh();}else bar(j.error||'ما اتسجلش.');
+  });
+
+  $('csv').addEventListener('click',async function(){
+    var r=await api('/api/admin/export.csv');var b=await r.blob();var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bookings.csv';document.body.appendChild(a);a.click();a.remove();
+  });
+
+  $('tabs').addEventListener('click',function(e){
+    var b=e.target.closest('.tab');if(!b)return;
+    document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('on',t===b);});
+    ['req','sched','add','set','biz'].forEach(function(k){$('p-'+k).hidden=(k!==b.dataset.t);});
+    if(b.dataset.t==='sched')renderSched();
+  });
+
+  async function refresh(){
+    var r=await api('/api/admin/data');data=await r.json();presets=data.presets;
+    renderList(); if(!$('p-sched').hidden)renderSched();
+  }
+  async function start(){
+    $('login').hidden=true;$('app').hidden=false;
+    await refresh(); $('bn').textContent=data.config.name;
+    writeSettings(data.config.settings);writeBiz(data.config);
+    var sel=$('b-preset');if(sel.options.length===1)Object.keys(presets).forEach(function(k){var o=el('option',null,presets[k].label);o.value=k;sel.appendChild(o);});
+    clearInterval(poll);poll=setInterval(function(){refresh().catch(function(){});},20000);
+  }
+  if(token){start().catch(function(){logout();});}
+})();
+</script>
+</body>
+</html>
