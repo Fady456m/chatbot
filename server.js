@@ -50,11 +50,13 @@ class Store {
 
 function createApp(env) {
   env = env || process.env;
+  const GKEY = env.GEMINI_API_KEY || '';
   const KEY = env.ANTHROPIC_API_KEY, ADMIN = env.ADMIN_PASSWORD || '';
-  if (!KEY) throw new Error('ANTHROPIC_API_KEY is required');
+  if (!KEY && !GKEY) throw new Error('ANTHROPIC_API_KEY is required (or GEMINI_API_KEY for the free option)');
   if (ADMIN.length < 8) throw new Error('ADMIN_PASSWORD is required (8 characters or more)');
   const BASE = (env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/$/, '');
-  const MODEL = env.MODEL || 'claude-sonnet-5-5';
+  const MODEL = env.MODEL || (GKEY && !KEY ? 'gemini-2.5-flash' : 'claude-sonnet-5-5');
+  const GBASE = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
   const ORIGINS = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const MAX_DAY = parseInt(env.MAX_CHATS_PER_DAY || '500', 10);
   const CHAT_LIMIT = parseInt(env.CHAT_LIMIT_PER_10MIN || '30', 10);
@@ -97,6 +99,17 @@ function createApp(env) {
   async function callClaude(prompt) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
     try {
+      if (GKEY && !KEY) {
+        const g = await fetch(GBASE + '/v1beta/models/' + MODEL + ':generateContent', {
+          method: 'POST', signal: ctl.signal,
+          headers: { 'x-goog-api-key': GKEY, 'content-type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1000, temperature: 0.3 } })
+        });
+        if (!g.ok) throw new Error('gemini_' + g.status + ' ' + (await g.text()).slice(0, 200));
+        const gj = await g.json();
+        const parts = gj.candidates && gj.candidates[0] && gj.candidates[0].content && gj.candidates[0].content.parts;
+        return (parts || []).map((x) => x.text || '').join('');
+      }
       const r = await fetch(BASE + '/v1/messages', {
         method: 'POST', signal: ctl.signal,
         headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -130,7 +143,7 @@ function createApp(env) {
     const transcript = msgs.map((m) => (m.role === 'user' ? 'العميل: ' : 'الموظف: ') + m.content).join('\n');
     const prompt = buildPrompt(cfg, L.engine(cfg.settings, store.bookings, now0), now0, transcript);
     let out;
-    try { out = parseOut(await callClaude(prompt)); } catch (e) { return json(res, 502, { reply: 'معلش حصلت مشكلة. جرب تاني بعد شوية.' }); }
+    try { out = parseOut(await callClaude(prompt)); } catch (e) { console.error('AI ERROR:', e.message); return json(res, 502, { reply: 'معلش حصلت مشكلة. جرب تاني بعد شوية.' }); }
     if (!out || typeof out.reply !== 'string') out = { reply: 'لحظة من فضلك، الفريق هيرد عليك قريب.', action: 'handoff' };
     let act = String(out.action || 'none'), shown = str(out.reply, 800);
     await store.lock(async () => {
@@ -203,7 +216,7 @@ function createApp(env) {
       const cell = (v) => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
       const rows = [['وقت التسجيل', 'الاسم', 'الموبايل', 'الطلب', 'التاريخ', 'الساعة', 'الحالة', 'النوع', 'ملاحظات']].concat(store.bookings.map((b) => [new Date(b.ts).toISOString(), b.name, b.phone, b.service, b.date, b.time, b.status, b.kind, b.notes || b.reply || '']));
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="bookings.csv"' });
-      return res.end('﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n'));
+      return res.end('\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n'));
     }
     const m = p.match(/^\/api\/admin\/bookings\/(\w+)\/(confirm|cancel|promote)$/);
     if (m && req.method === 'POST') {
@@ -223,7 +236,7 @@ function createApp(env) {
     }
     json(res, 404, { error: 'not_found' });
   }
-
+  
   /* ---------- static ---------- */
   const FILES = { '/': 'index.html', '/admin': 'admin.html', '/widget.js': 'widget.js' };
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8' };
