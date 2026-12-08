@@ -112,12 +112,12 @@ export class Store {
       for (const [k, v] of await s.list({ prefix: 'cl:' })) this.clients[k.slice(3)] = v;
       // one-time migration of the old single-client data into client "main"
       const legacy = await s.get('config');
-      if (legacy && !this.clients.main) {
+      if (legacy && !this.clients.main && !(await s.get('migrated'))) {
         const pw = String(env.ADMIN_PASSWORD || '');
         const c = Object.assign({ id: 'main', name: legacy.name || 'main', active: true, plan: 'pro', expiresAt: '', origins: origins(env), notes: 'اتنقل من النسخة القديمة', contact: '', price: 0, createdAt: Date.now(), lastChatAt: 0, usage: {}, maxChatsPerDay: PLANS.pro.day, maxChatsPerMonth: PLANS.pro.month }, await hashPw(pw.length >= 8 ? pw : genPassword()));
         this.clients.main = c;
         await s.put('cfg:main', legacy); await s.put('bk:main', (await s.get('bookings')) || []); await s.put('cl:main', c);
-        await s.delete(['config', 'bookings', 'day']);
+        await s.put('migrated', true);   // the old keys stay in place so you can roll back to the old Worker
       }
     });
   }

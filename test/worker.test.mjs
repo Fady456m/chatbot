@@ -125,7 +125,7 @@ assert.equal((await W.O('/api/owner/clients/main?confirm=no', { method: 'DELETE'
 // legacy data from the pre-multi-client Worker is migrated to client "main", keeping its admin password
 const legacyCfg = { name: 'عيادة قديمة', type: 'عيادة', role: 'موظف', greeting: 'اهلا', chips: [], info: 'x', book: 'y', extra: '', color: '#2b4acb', settings: L.normalizeSettings({}, L.DEF) };
 const W3 = await mk({}, { config: legacyCfg, bookings: [{ id: 'b1', ts: Date.now(), kind: 'book', status: 'pending', name: 'قديم', phone: '01000000000', service: 'كشف', date: sat, time: '14:00' }] }); W = W3;
-const lt = (await login('main', 'ownerpass99')); assert.equal(lt.status, 200); const ld = await (await A('main', lt.body.token)('/data')).json(); assert.equal(ld.config.name, 'عيادة قديمة'); assert.equal(ld.bookings.length, 1); assert.ok(!W3.storage.raw.has('config')); ok('بيانات النسخة القديمة اتنقلت لعميل main وكلمة سر الإدارة القديمة لسه شغالة');
+const lt = (await login('main', 'ownerpass99')); assert.equal(lt.status, 200); const ld = await (await A('main', lt.body.token)('/data')).json(); assert.equal(ld.config.name, 'عيادة قديمة'); assert.equal(ld.bookings.length, 1); assert.ok(W3.storage.raw.has('config') && W3.storage.raw.get('migrated') === true); ok('بيانات النسخة القديمة اتنقلت لعميل main (والأصل لسه موجود للرجوع)، وكلمة سر الإدارة القديمة شغالة');
 const oldApi = await (await W3.f('/api/public')).json(); assert.equal(oldApi.name, 'عيادة قديمة'); ok('مسارات الـ API القديمة لسه شغالة');
 
 mock.close();
