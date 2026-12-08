@@ -2,7 +2,7 @@
 
 مشروع واحد تبيعه لعدد كبير من العملاء. إنت (المالك) عندك لوحة `/owner`، وكل عميل عنده بوت مستقل ورابط ولوحة تحكم خاصة بيه. مفيش مكتبات خارجية، بيحتاج Node.js 18 أو أحدث.
 
-> **تنبيه (فرع multi-client):** النسخة متعددة العملاء شغالة على سيرفر Node (`node server.js`) أو Docker. الملف `worker.js` و`wrangler.jsonc` (نشر Cloudflare Workers) لسه على النسخة القديمة لعميل واحد، ومتحولوش لنظام العملاء. صفحات `public/` في الفرع ده بتنادي مسارات `/c/<id>` و`/api/c/...` اللي الـ Worker القديم ميعرفهاش، فمتنشرش الفرع ده على Cloudflare قبل ما `worker.js` يتحدّث.
+> النسخة دي بتشتغل بطريقتين بنفس الواجهات والمنطق: سيرفر Node (`server.js`) أو Cloudflare Workers (`worker.js`). شوف «النشر على Cloudflare» تحت.
 
 ## مين بيشوف إيه
 | | المالك `/owner` | العميل `/c/<المعرّف>/admin` |
@@ -49,7 +49,7 @@ node server.js
 ```
 افتح `http://localhost:3000/owner` وادخل بـ ADMIN_PASSWORD، اعمل عميل، وافتح رابطه `/c/<المعرّف>`. (على ويندوز انسخ الملف يدوي باسم `.env`.)
 
-اختبار كامل بدون مفتاح ولا إنترنت: `node test/test.js` (بيشغل Claude مزيف ويجرب 87 سيناريو، منهم العزل بين العملاء والإيقاف والحدود).
+اختبار كامل بدون مفتاح ولا إنترنت: `node test/test.js` (سيرفر Node) و`node test/worker.test.mjs` (Cloudflare) (بيشغل Claude مزيف ويجرب 87 سيناريو، منهم العزل بين العملاء والإيقاف والحدود).
 
 ## الرفع على الإنترنت
 أنت محتاج استضافة بتشغّل Node (مش استضافة صفحات ثابتة بس). أي واحدة من دول:
@@ -59,6 +59,19 @@ node server.js
 - **cPanel (Setup Node.js App):** لو استضافتك بتدعمه، ارفع الملفات وحدد `server.js` كملف البداية.
 
 الـ HTTPS شرط. معظم الاستضافات الجاهزة بتديه تلقائي.
+
+## النشر على Cloudflare Workers
+`worker.js` هو نفس النظام متعدد العملاء على Durable Objects (تخزين SQLite):
+```
+npx wrangler secret put ADMIN_PASSWORD      # كلمة سر المالك (٨ حروف+)
+npx wrangler secret put GEMINI_API_KEY      # أو ANTHROPIC_API_KEY
+npx wrangler deploy
+```
+اختياري للإشعارات: `TELEGRAM_BOT_TOKEN` و`WA_TOKEN` و`WA_PHONE_ID` (secrets)، و`WA_TEMPLATE` و`WA_LANG` (vars).
+- **ترحيل تلقائي:** لو الـ Worker كان شغال بنسخة العميل الواحد، أول تشغيل بيحوّل بياناته لعميل اسمه `main` (حجوزات وإعدادات)، وكلمة سر الإدارة القديمة (`ADMIN_PASSWORD`) بتفضل كلمة سر لوحة العميل ده. الروابط القديمة `/` و`/admin` و`/api/chat` وأي ودجت قديم بتفضل شغالة على `main`.
+- **الحدود:** لحد ١٥٠ عميل، و٣٠٠٠ حجز لكل عميل (الأقدم بيتمسح)، وسجل استهلاك ٦٢ يوم. الحذف نهائي (مفيش مجلد `_deleted` زي سيرفر Node)، فنزّل نسخة احتياطية قبله.
+- متغير `MAX_CHATS_PER_DAY` في `wrangler.jsonc` بقى حد يومي إجمالي لكل العملاء مع بعض (٥٠٠٠ افتراضياً).
+- الاختبار: `node test/worker.test.mjs` (بيشغّل الـ Worker في Node بتخزين مزيف). ماجربتوش على Cloudflare الحقيقي.
 
 ## تحطه على موقعك الحالي
 بعد ما يشتغل على دومين (مثلاً `https://bot.my-clinic.com`):
@@ -84,7 +97,8 @@ node server.js
 
 ## هيكل الملفات
 ```
-server.js    السيرفر (API، الأمان، التخزين)
+server.js    سيرفر Node (API، الأمان، التخزين)
+worker.js    نفس النظام على Cloudflare Workers (Durable Objects)
 logic.js     منطق السعة والمواعيد (دوال صافية)
 prompt.js    تعليمات البوت
 presets.js   القوالب الأربعة

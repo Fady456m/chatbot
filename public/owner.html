@@ -192,7 +192,7 @@ meter{width:100%}
     });
     btn('تصدير CSV','',async function(){var r=await api('/api/owner/clients/'+c.id+'/export.csv');var bl=await r.blob();var l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='bookings-'+c.id+'.csv';document.body.appendChild(l);l.click();l.remove();});
     btn('حذف','crit',async function(){
-      var t=prompt('الحذف بيشيل العميل من اللوحة (البيانات بتتحفظ في مجلد _deleted على السيرفر). اكتب المعرّف للتأكيد: '+c.id);
+      var t=prompt('الحذف بيشيل العميل وبياناته من اللوحة، ونزّل نسخة احتياطية قبلها. اكتب المعرّف للتأكيد: '+c.id);
       if(t!==c.id)return;var r=await api('/api/owner/clients/'+c.id+'?confirm='+encodeURIComponent(c.id),{method:'DELETE'});if(r.ok){bar('اتحذف.',true);load();}
     });
     d.appendChild(a);return d;

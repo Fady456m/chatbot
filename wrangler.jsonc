@@ -15,7 +15,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
   "vars": {
     "MODEL": "gemini-3.5-flash-lite",
-    "MAX_CHATS_PER_DAY": "500",
+    "MAX_CHATS_PER_DAY": "5000",
     "CHAT_LIMIT_PER_10MIN": "30",
     "ALLOWED_ORIGINS": ""
   }

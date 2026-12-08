@@ -3,8 +3,8 @@
 (function () {
   var s = document.currentScript;
   var base = new URL(s.src).origin;
-  var client = (s.getAttribute('data-client') || '').toLowerCase();
-  if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(client)) { if (window.console) console.error('widget.js: data-client مطلوب'); return; }
+  var client = (s.getAttribute('data-client') || 'main').toLowerCase(); // embeds from before multi-client had no data-client
+  if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(client)) { if (window.console) console.error('widget.js: data-client غير صالح'); return; }
   var color = /^#[0-9a-fA-F]{6}$/.test(s.getAttribute('data-color') || '') ? s.getAttribute('data-color') : '#2b4acb';
   var btn = document.createElement('button');
   btn.type = 'button'; btn.setAttribute('aria-label', 'افتح الشات'); btn.textContent = '💬';
