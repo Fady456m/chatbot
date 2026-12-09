@@ -62,6 +62,8 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
   </div>
 
   <div id="app" hidden>
+    <div class="msgbar" id="ownerbar" hidden>أنت داخل كمالك الخدمة. أي تعديل هنا بيتطبق على حساب العميل.</div>
+    <div class="msgbar" id="offbar" hidden></div>
     <div class="top"><h1 id="bn">لوحة الإدارة</h1>
       <button class="btn" id="csv" type="button">تصدير CSV</button>
       <button class="btn" id="out" type="button">خروج</button></div>
@@ -72,6 +74,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
         <button class="tab" data-t="add" type="button">حجز يدوي</button>
         <button class="tab" data-t="set" type="button">إعدادات الحجز</button>
         <button class="tab" data-t="biz" type="button">بيانات البيزنس</button>
+        <button class="tab" data-t="acct" type="button">حسابي</button>
       </div>
 
       <div id="p-req"><div class="stat" id="stat"></div><div id="list"></div></div>
@@ -128,6 +131,25 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
         <div class="f"><label for="b-extra">قواعد إضافية بتخص مجالك (مثلاً الطوارئ الطبية)</label><textarea id="b-extra" rows="3"></textarea></div>
         <p><button class="btn pri" id="save-biz" type="button">حفظ</button></p>
       </div>
+      <div id="p-acct" hidden>
+        <div id="acct-info"></div>
+        <div class="f"><label>رابط الشات (شاركه أو حطه في بروفايل الإنستجرام)</label><input id="x-link" readonly dir="ltr"></div>
+        <div class="f"><label>كود التضمين في الموقع (الصقه قبل &lt;/body&gt;)</label><textarea id="x-embed" rows="3" readonly dir="ltr"></textarea></div>
+        <fieldset><legend>إشعارات الاستقبال (بتوصلك مع كل حجز أو تحويل جديد)</legend>
+          <p class="mut" id="nt-avail"></p>
+          <div class="f"><label for="nt-wa">رقم واتساب الاستقبال (مثلاً 01012345678)</label><input id="nt-wa" dir="ltr" maxlength="20"></div>
+          <div class="f"><label for="nt-tg">معرّف شات تيليجرام (رقم)</label><input id="nt-tg" dir="ltr" maxlength="21"></div>
+          <div class="acts"><button class="btn pri" id="nt-save" type="button">حفظ</button><button class="btn" id="nt-test" type="button">جرّب إشعار</button></div>
+          <div class="msgbar" id="nt-err" hidden></div>
+        </fieldset>
+        <fieldset><legend>تغيير كلمة السر</legend>
+          <form id="pf" class="f">
+            <label for="pw-old">الحالية</label><input id="pw-old" type="password" autocomplete="current-password">
+            <label for="pw-new">الجديدة (٨ حروف على الأقل)</label><input id="pw-new" type="password" autocomplete="new-password" minlength="8">
+            <button class="btn pri" type="submit">تغيير</button>
+          </form>
+        </fieldset>
+      </div>
       <div class="msgbar" id="bar" hidden></div>
     </div>
   </div>
@@ -136,7 +158,9 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
 <script>
 (function(){
   var $=function(i){return document.getElementById(i);};
-  var token=null; try{token=sessionStorage.getItem('tk');}catch(e){}
+  var cm=location.pathname.match(/^\/c\/([a-z0-9-]+)\/admin/), CID=cm?cm[1]:'', API='/api/c/'+CID+'/admin', TK='tk:'+CID;
+  var hm=location.hash.match(/[#&]t=(\w+)/); if(hm){try{sessionStorage.setItem(TK,hm[1]);}catch(e){} history.replaceState(null,'',location.pathname);}
+  var token=null; try{token=sessionStorage.getItem(TK);}catch(e){}
   var data=null, schedDate=null, poll=null, presets={};
   var DAYS=[[6,'السبت'],[0,'الأحد'],[1,'الاثنين'],[2,'الثلاثاء'],[3,'الأربعاء'],[4,'الخميس'],[5,'الجمعة']];
   function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
@@ -145,17 +169,17 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
     opt=opt||{}; opt.headers=Object.assign({'Authorization':'Bearer '+token},opt.headers||{});
     if(opt.body&&typeof opt.body!=='string'){opt.body=JSON.stringify(opt.body);opt.headers['Content-Type']='application/json';}
     var r=await fetch(path,opt);
-    if(r.status===401){logout();throw new Error('auth');}
+    if(r.status===401||r.status===403){logout();if(r.status===403){$('lerr').textContent='الحساب موقوف. تواصل مع مقدم الخدمة.';$('lerr').hidden=false;}throw new Error('auth');}
     return r;
   }
-  function logout(){token=null;try{sessionStorage.removeItem('tk');}catch(e){} clearInterval(poll);$('app').hidden=true;$('login').hidden=false;}
+  function logout(){token=null;try{sessionStorage.removeItem(TK);}catch(e){} clearInterval(poll);$('app').hidden=true;$('login').hidden=false;}
 
   $('lf').addEventListener('submit',async function(e){
     e.preventDefault(); $('lerr').hidden=true;
-    var r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+    var r=await fetch(API+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
     var j=await r.json().catch(function(){return {};});
-    if(!r.ok){ $('lerr').textContent=r.status===429?'محاولات كتير. استنى شوية.':'كلمة السر غلط.'; $('lerr').hidden=false; return; }
-    token=j.token; try{sessionStorage.setItem('tk',token);}catch(x){} $('pw').value=''; start();
+    if(!r.ok){ $('lerr').textContent=r.status===429?'محاولات كتير. استنى شوية.':(r.status===403?'الحساب موقوف. تواصل مع مقدم الخدمة.':'كلمة السر غلط.'); $('lerr').hidden=false; return; }
+    token=j.token; try{sessionStorage.setItem(TK,token);}catch(x){} $('pw').value=''; start();
   });
   $('out').addEventListener('click',logout);
 
@@ -181,7 +205,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
       info:$('b-info').value,type:$('b-type').value,role:$('b-role').value,book:$('b-book').value,extra:$('b-extra').value};
   }
   async function saveCfg(patch,okMsg){
-    var r=await api('/api/admin/config',{method:'PUT',body:patch}); var j=await r.json().catch(function(){return {};});
+    var r=await api(API+'/config',{method:'PUT',body:patch}); var j=await r.json().catch(function(){return {};});
     if(r.ok){bar(okMsg,true);data.config=j.config;$('bn').textContent=j.config.name;renderList();}else bar('ما اتحفظش. راجع القيم.');
   }
   $('save-set').addEventListener('click',function(){saveCfg({settings:readSettings()},'اتحفظت إعدادات الحجز.');});
@@ -207,7 +231,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
     c.appendChild(dl);
     var a=el('div','acts');
     function act(label,path){var b=el('button','btn',label);b.type='button';b.addEventListener('click',async function(){
-      var rr=await api('/api/admin/bookings/'+r.id+'/'+path,{method:'POST'});var j=await rr.json().catch(function(){return {};});
+      var rr=await api(API+'/bookings/'+r.id+'/'+path,{method:'POST'});var j=await rr.json().catch(function(){return {};});
       if(!rr.ok){bar(j.error||'ما نفعش.');return;} await refresh();});a.appendChild(b);}
     if(wl)act('ترقية لحجز','promote');else if(kind!=='handoff'&&r.status!=='confirmed')act('تأكيد','confirm');
     act(kind==='handoff'?'تم':'إلغاء','cancel');
@@ -227,7 +251,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
   async function renderSched(){
     var box=$('p-sched');
     if(!schedDate){var d=new Date();schedDate=d.toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});}
-    var r=await api('/api/admin/schedule?date='+schedDate);var j=await r.json();
+    var r=await api(API+'/schedule?date='+schedDate);var j=await r.json();
     box.textContent='';
     function shift(n){var d=new Date(schedDate+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);schedDate=d.toISOString().slice(0,10);renderSched();}
     var nav=el('div','nav');
@@ -251,25 +275,53 @@ fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:6
   /* manual add */
   $('af').addEventListener('submit',async function(e){
     e.preventDefault();
-    var r=await api('/api/admin/bookings',{method:'POST',body:{name:$('a-name').value,phone:$('a-phone').value,service:$('a-svc').value,date:$('a-date').value,time:$('a-time').value,notes:$('a-notes').value}});
+    var r=await api(API+'/bookings',{method:'POST',body:{name:$('a-name').value,phone:$('a-phone').value,service:$('a-svc').value,date:$('a-date').value,time:$('a-time').value,notes:$('a-notes').value}});
     var j=await r.json().catch(function(){return {};});
     if(r.ok){bar('اتسجل الحجز.',true);$('af').reset();await refresh();}else bar(j.error||'ما اتسجلش.');
   });
 
   $('csv').addEventListener('click',async function(){
-    var r=await api('/api/admin/export.csv');var b=await r.blob();var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bookings.csv';document.body.appendChild(a);a.click();a.remove();
+    var r=await api(API+'/export.csv');var b=await r.blob();var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bookings.csv';document.body.appendChild(a);a.click();a.remove();
   });
 
   $('tabs').addEventListener('click',function(e){
     var b=e.target.closest('.tab');if(!b)return;
     document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('on',t===b);});
-    ['req','sched','add','set','biz'].forEach(function(k){$('p-'+k).hidden=(k!==b.dataset.t);});
+    ['req','sched','add','set','biz','acct'].forEach(function(k){$('p-'+k).hidden=(k!==b.dataset.t);});
     if(b.dataset.t==='sched')renderSched();
   });
 
+  var ST={active:'شغال',suspended:'موقوف',expired:'الاشتراك انتهى',paused:'متوقف مؤقتاً من المزوّد'};
+  function meter(label,used,max){var w=el('div','f');w.appendChild(el('label',null,label+': '+used+' من '+max));var m=document.createElement('meter');m.min=0;m.max=max;m.value=Math.min(used,max);m.style.width='100%';w.appendChild(m);return w;}
+  function renderAcct(){
+    var a=data.account,box=$('acct-info');box.textContent='';
+    var st=el('p',null,'الباقة: '+a.planLabel+'  ·  الحالة: '+(ST[a.status]||a.status)+(a.expiresAt?'  ·  ينتهي: '+a.expiresAt:''));box.appendChild(st);
+    box.appendChild(meter('محادثات النهاردة',a.today.conv,a.maxChatsPerDay));
+    box.appendChild(meter('محادثات الشهر',a.month.conv,a.maxChatsPerMonth));
+    $('x-link').value=location.origin+'/c/'+CID;
+    $('x-embed').value='<script src="'+location.origin+'/widget.js" data-client="'+CID+'" data-color="'+data.config.color+'"><\/script>';
+    $('ownerbar').hidden=!data.asOwner;
+    var off=$('offbar');off.hidden=a.status==='active';off.textContent=a.status==='active'?'':'الشات متوقف حالياً ('+(ST[a.status]||a.status)+'). العملاء مش هيقدروا يحجزوا.';
+    $('pf').hidden=data.asOwner;
+    var nv=data.notifyAvail,n=data.config.notify||{};
+    $('nt-avail').textContent=(nv.wa||nv.tg)?'القنوات المتاحة: '+[nv.wa?'واتساب':'',nv.tg?'تيليجرام':''].filter(Boolean).join(' و '):'مفيش قناة إشعارات متفعلة على السيرفر. تواصل مع مقدم الخدمة.';
+    $('nt-wa').disabled=!nv.wa;$('nt-tg').disabled=!nv.tg;
+    if(document.activeElement!==$('nt-wa'))$('nt-wa').value=n.waTo||'';if(document.activeElement!==$('nt-tg'))$('nt-tg').value=n.tgChat||'';
+    var ne=$('nt-err');ne.hidden=!data.notifyErr;ne.textContent=data.notifyErr?'آخر إشعار فشل: '+data.notifyErr:'';
+  }
+  $('nt-save').addEventListener('click',function(){saveCfg({notify:{waTo:$('nt-wa').value,tgChat:$('nt-tg').value}},'اتحفظت إعدادات الإشعارات.');});
+  $('nt-test').addEventListener('click',async function(){
+    var r=await api(API+'/notify-test',{method:'POST'});var j=await r.json().catch(function(){return {};});
+    if(r.ok)bar('اتبعت إشعار تجربة.',true);else bar('ما وصلش: '+((j.errors||[]).join(' / ')||'اتأكد من الأرقام واحفظ الأول.'));
+  });
+  $('pf').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var r=await api(API+'/password',{method:'POST',body:{old:$('pw-old').value,password:$('pw-new').value}});var j=await r.json().catch(function(){return {};});
+    if(r.ok){token=j.token;try{sessionStorage.setItem(TK,token);}catch(x){} $('pf').reset();bar('اتغيرت كلمة السر.',true);}else bar(j.error||'ما اتغيرتش.');
+  });
   async function refresh(){
-    var r=await api('/api/admin/data');data=await r.json();presets=data.presets;
-    renderList(); if(!$('p-sched').hidden)renderSched();
+    var r=await api(API+'/data');data=await r.json();presets=data.presets;
+    renderList(); renderAcct(); if(!$('p-sched').hidden)renderSched();
   }
   async function start(){
     $('login').hidden=true;$('app').hidden=false;

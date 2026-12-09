@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "شات حجز بالعامية المصرية بسعة مواعيد ولوحة إدارة",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node test/test.js" },
+  "scripts": { "start": "node server.js", "test": "node test/test.js && node test/worker.test.mjs" },
   "engines": { "node": ">=18" },
   "license": "UNLICENSED",
   "private": true

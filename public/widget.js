@@ -1,8 +1,10 @@
-/* زرار شات عايم للموقع. الصق السطر ده قبل </body> في موقعك:
-   <script src="https://YOUR-DOMAIN/widget.js" data-color="#2b4acb"></script>   */
+/* زرار شات عايم للموقع. الصق السطر ده قبل </body> في موقع العميل:
+   <script src="https://YOUR-DOMAIN/widget.js" data-client="CLIENT-ID" data-color="#2b4acb"></script>   */
 (function () {
   var s = document.currentScript;
   var base = new URL(s.src).origin;
+  var client = (s.getAttribute('data-client') || 'main').toLowerCase(); // embeds from before multi-client had no data-client
+  if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(client)) { if (window.console) console.error('widget.js: data-client غير صالح'); return; }
   var color = /^#[0-9a-fA-F]{6}$/.test(s.getAttribute('data-color') || '') ? s.getAttribute('data-color') : '#2b4acb';
   var btn = document.createElement('button');
   btn.type = 'button'; btn.setAttribute('aria-label', 'افتح الشات'); btn.textContent = '💬';
@@ -14,7 +16,7 @@
   box.appendChild(f);
   btn.addEventListener('click', function () {
     var open = box.style.display === 'none';
-    if (open && !f.src) f.src = base + '/?embed=1';
+    if (open && !f.src) f.src = base + '/c/' + client + '?embed=1';
     box.style.display = open ? 'block' : 'none';
   });
   document.body.appendChild(box); document.body.appendChild(btn);

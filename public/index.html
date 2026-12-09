@@ -51,11 +51,14 @@ form{display:flex;gap:8px;padding:12px 16px;background:var(--surface)}
   if(/[?&]embed=1/.test(location.search)) document.body.classList.add('embed');
   var $=function(i){return document.getElementById(i);}, log=$('log'), input=$('msg'), sendB=$('send'), chips=$('chips');
   var cfg={greeting:'',chips:[]}, history=[], busy=false;
+  var cm=location.pathname.match(/^\/c\/([a-z0-9-]+)/), CID=cm?cm[1]:'', API='/api/c/'+CID;
   function add(cls,t){var d=document.createElement('div');d.className='msg '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
   function reset(){history=[];log.textContent='';add('bot',cfg.greeting);chips.textContent='';chips.style.display='';
     (cfg.chips||[]).forEach(function(t){var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=t;chips.appendChild(b);});}
-  fetch('/api/public').then(function(r){return r.json();}).then(function(c){
+  fetch(API+'/public').then(function(r){return r.json();}).then(function(c){
+    if(c.error){ add('note','الخدمة دي مش موجودة.'); input.disabled=true; sendB.disabled=true; return; }
     cfg=c; $('name').textContent=c.name; document.title=c.name;
+    if(c.active===false){ add('note',c.notice||'الخدمة متوقفة مؤقتاً.'); input.disabled=true; sendB.disabled=true; return; }
     if(/^#[0-9a-fA-F]{6}$/.test(c.color)) document.documentElement.style.setProperty('--brand',c.color);
     reset();
   }).catch(function(){ add('note','مش قادر أحمّل الشات دلوقتي. جرب تحدّث الصفحة.'); });
@@ -65,7 +68,7 @@ form{display:flex;gap:8px;padding:12px 16px;background:var(--surface)}
     history.push({role:'user',content:text}); history=history.slice(-12);
     busy=true; sendB.disabled=true; var w=add('bot typing','بيكتب...');
     try{
-      var r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})});
+      var r=await fetch(API+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})});
       var j=await r.json().catch(function(){return {};});
       if(r.ok&&j.reply){ w.className='msg bot'; w.textContent=j.reply; history.push({role:'assistant',content:j.reply}); }
       else { w.className='msg note'; w.textContent=j.reply||'معلش حصلت مشكلة. جرب تاني.'; history.pop(); }
